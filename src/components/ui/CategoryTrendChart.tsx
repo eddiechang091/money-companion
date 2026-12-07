@@ -31,7 +31,7 @@ export default function CategoryTrendChart({
   data: CategoryTrendRow[];
   categories: TrendCategory[];
   currency?: string;
-  /** Fired when a dot is tapped — the caller navigates to its transactions. */
+  /** Fired when a dot is tapped — the caller lists its transactions below the chart. */
   onPointClick?: (point: TrendPointClick) => void;
 }) {
   const hasData = data.some((d) => categories.some((c) => (d[c.id] as number) > 0));

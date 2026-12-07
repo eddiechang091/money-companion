@@ -225,8 +225,8 @@ export interface TrendPointClick {
  * lives on the dot object prop (the Line's own onClick is dropped by
  * recharts' filterProps in renderDots); at runtime it is called with the
  * dot's props: dataKey (the series = trend key), value, and payload (the
- * row datum). Every dot navigates — even a $0 point, whose destination
- * list simply shows the empty state.
+ * row datum). A $0 point has no transactions, so it resolves to null and
+ * the caller does nothing for it.
  */
 export function resolveTrendPointClick(data: unknown): TrendPointClick | null {
   if (!data || typeof data !== "object") return null;
@@ -236,10 +236,27 @@ export function resolveTrendPointClick(data: unknown): TrendPointClick | null {
   const periodKey =
     payload && typeof payload.date === "string" && payload.date.length > 0 ? payload.date : null;
   const value = typeof d.value === "number" ? d.value : null;
-  // A $0 point has no transactions to show, so it does not navigate.
+  // A $0 point has no transactions to show, so it resolves to null.
   // (The tooltip still shows its $0 row.)
   if (!categoryId || !periodKey || value === null || value === 0) return null;
   return { periodKey, categoryId, value };
+}
+
+/**
+ * Transactions behind one tapped trend point: the point's period, its
+ * category (trend key, "uncategorized" = Others) and the current kind.
+ */
+export function transactionsForPoint(
+  expenses: Expense[],
+  point: TrendPointClick,
+  kind: RecordKind,
+  granularity: "month" | "year"
+): Expense[] {
+  const byPeriod =
+    granularity === "month"
+      ? filterByMonth(expenses, point.periodKey)
+      : filterByYear(expenses, point.periodKey);
+  return filterByCategory(filterByKind(byPeriod, kind), point.categoryId);
 }
 
 /** One point of a per-category trend line: per-category totals for a month or a year. */
