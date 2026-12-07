@@ -10,6 +10,7 @@ import {
   resolveTrendPointClick,
   sumExpenses,
   totalsByCategory,
+  transactionsForPoint,
   availableMonths,
   availableYears,
   currentMonthKey,
@@ -200,6 +201,64 @@ describe("resolveTrendPointClick", () => {
     expect(
       resolveTrendPointClick({ dataKey: "dining-out", value: 0, payload: { date: "2026-11" } })
     ).toBeNull();
+  });
+});
+
+// ---------------------------------------------------------------------------
+// transactionsForPoint
+// ---------------------------------------------------------------------------
+describe("transactionsForPoint", () => {
+  const expenses = [
+    makeExpense({ id: "a", date: "2026-11-03", amount: 40, categoryId: "groceries-fresh" }),
+    makeExpense({ id: "b", date: "2026-11-20", amount: 25, categoryId: "groceries-fresh" }),
+    makeExpense({ id: "c", date: "2026-10-05", amount: 99, categoryId: "groceries-fresh" }),
+    makeExpense({ id: "d", date: "2026-11-10", amount: 60, categoryId: "dining-out" }),
+    makeExpense({ id: "e", date: "2026-11-12", amount: 15, categoryId: null, kind: "income" }),
+    makeExpense({ id: "f", date: "2026-11-15", amount: 500, categoryId: "main-salary", kind: "income" }),
+  ];
+
+  it("returns the month's records of one category and kind", () => {
+    expect(
+      transactionsForPoint(
+        expenses,
+        { periodKey: "2026-11", categoryId: "groceries-fresh", value: 65 },
+        "expense",
+        "month"
+      ).map((e) => e.id)
+    ).toEqual(["a", "b"]);
+  });
+
+  it("returns the whole year's records for a year point", () => {
+    expect(
+      transactionsForPoint(
+        expenses,
+        { periodKey: "2026", categoryId: "groceries-fresh", value: 164 },
+        "expense",
+        "year"
+      ).map((e) => e.id)
+    ).toEqual(["a", "b", "c"]);
+  });
+
+  it("matches uncategorized (null categoryId) records", () => {
+    expect(
+      transactionsForPoint(
+        expenses,
+        { periodKey: "2026-11", categoryId: "uncategorized", value: 15 },
+        "income",
+        "month"
+      ).map((e) => e.id)
+    ).toEqual(["e"]);
+  });
+
+  it("returns [] when nothing matches", () => {
+    expect(
+      transactionsForPoint(
+        expenses,
+        { periodKey: "2026-12", categoryId: "groceries-fresh", value: 0 },
+        "expense",
+        "month"
+      )
+    ).toEqual([]);
   });
 });
 

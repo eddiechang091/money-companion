@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { Card } from "@/components/ui/Card";
 import { EmptyState, ErrorState, LoadingState } from "@/components/ui/States";
 import { PageHeader } from "@/components/layout/PageHeader";
@@ -10,19 +10,19 @@ import { useBudgets } from "@/services/budgets/useBudgets";
 import { useProfile } from "@/services/profile/useProfile";
 import { buildTrendInsightContext } from "@/lib/aiContext";
 import { useTrendInsight } from "@/features/ai/useTrendInsight";
+import { ExpenseList } from "@/features/expenses/ExpenseList";
 import {
   availableMonths,
   availableYears,
   categoryMonthlySeries,
   categoryYearlySeries,
   filterByKind,
-  latestPointChanges,
-  sumByKind,
   totalsByCategory,
+  transactionsForPoint,
   trendKey,
+  type TrendPointClick,
 } from "@/lib/analytics";
 import { getCategoryById } from "@/lib/categories";
-import { currencySymbol, money, plainMoney } from "@/lib/utils";
 import type { RecordKind } from "@/lib/types";
 
 const CategoryTrendChart = lazy(() => import("@/components/ui/CategoryTrendChart"));
@@ -42,7 +42,7 @@ export function TrendsPage({
   /** Drill-down entry: pre-select the kind. */
   initialKind?: RecordKind;
 }) {
-  const { status, expenses, error, refresh } = useExpenses();
+  const { status, expenses, error, refresh, deleteExpense, isPending } = useExpenses();
   const { locale, t } = useLanguage();
   const { budgets } = useBudgets();
   const { profile } = useProfile();
@@ -52,6 +52,13 @@ export function TrendsPage({
   const [granularity, setGranularity] = useState<"month" | "year">("month");
   const [kind, setKind] = useState<RecordKind>(initialKind ?? "expense");
   const [monthRange, setMonthRange] = useState<(typeof MONTH_RANGES)[number]>(12);
+  // Point tapped on the chart: its transactions are shown below the chart.
+  // The category chips above never change — a point only selects which
+  // transactions are listed, it never touches the selection.
+  const [selectedPoint, setSelectedPoint] = useState<TrendPointClick | null>(null);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const pointSectionRef = useRef<HTMLDivElement | null>(null);
   // null = auto: top 5 categories by total in the visible range.
   // A drill-down entry pins a single category until the user changes view/kind.
   const validInitialCategory =
@@ -112,15 +119,20 @@ export function TrendsPage({
     [rangeRecords, granularity, kind, months, years]
   );
   const hasSeriesData = series.some((d) => visibleIds.some((id) => (d[id] as number) > 0));
-  const totalIn = sumByKind(rangeRecords, "income");
-  const totalOut = sumByKind(rangeRecords, "expense");
-  const net = Math.round((totalIn - totalOut) * 100) / 100;
-  // Latest point vs the previous one (month over month / year over year).
-  const changes = useMemo(
-    () => latestPointChanges(series, visibleIds),
-    [series, visibleIds]
+  // Transactions of the tapped point: same period, same category, same kind.
+  const pointRecords = useMemo(
+    () =>
+      selectedPoint
+        ? transactionsForPoint(expenses, selectedPoint, kind, granularity)
+        : [],
+    [expenses, selectedPoint, kind, granularity]
   );
-  const prevLabel = series.length >= 2 ? series[series.length - 2].label : null;
+  // The point's own axis label (e.g. "Nov ’26"), so the section title
+  // reads exactly like the point the user tapped.
+  const pointLabel = selectedPoint
+    ? series.find((d) => d.date === selectedPoint.periodKey)?.label ??
+      selectedPoint.periodKey
+    : null;
 
   // A previous analysis goes stale as soon as the viewed data changes.
   const insightKey = [granularity, kind, monthRange, visibleIds.join(",")].join("|");
@@ -128,6 +140,13 @@ export function TrendsPage({
     trendInsight.reset();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [insightKey]);
+
+  // When a point is tapped, bring its transactions into view.
+  useEffect(() => {
+    if (selectedPoint) {
+      pointSectionRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }
+  }, [selectedPoint]);
 
   function handleAnalyze() {
     const ctx = buildTrendInsightContext(
@@ -145,19 +164,29 @@ export function TrendsPage({
   function switchGranularity(g: "month" | "year") {
     setGranularity(g);
     setSelected(null);
+    setSelectedPoint(null);
   }
 
   function switchKind(k: RecordKind) {
     setKind(k);
     setSelected(null);
+    setSelectedPoint(null);
   }
 
-  // Tap a point → its transactions: Expenses for that month (or year),
-  // filtered to the point's category and the current kind.
-  function handlePointClick(point: { periodKey: string; categoryId: string }) {
-    const periodParam =
-      granularity === "month" ? `month=${point.periodKey}` : `year=${point.periodKey}`;
-    onNavigate(`/expenses?${periodParam}&category=${point.categoryId}&kind=${kind}`);
+  function switchMonthRange(r: (typeof MONTH_RANGES)[number]) {
+    setMonthRange(r);
+    setSelectedPoint(null);
+  }
+
+  // Tap a point → its transactions, listed below the chart. Tapping the
+  // same point again closes the list. This never navigates anywhere and
+  // never changes the category chips above.
+  function handlePointClick(point: TrendPointClick) {
+    setSelectedPoint((prev) =>
+      prev && prev.periodKey === point.periodKey && prev.categoryId === point.categoryId
+        ? null
+        : point
+    );
   }
 
   function toggleCategory(id: string) {
@@ -204,7 +233,7 @@ export function TrendsPage({
               role="tab"
               aria-selected={monthRange === r}
               className={`segmented-btn${monthRange === r ? " is-active" : ""}`}
-              onClick={() => setMonthRange(r)}
+              onClick={() => switchMonthRange(r)}
             >
               {r === 3 ? t("trends.range3m") : r === 6 ? t("trends.range6m") : t("trends.range12m")}
             </button>
@@ -293,52 +322,49 @@ export function TrendsPage({
                   {kind === "expense" ? t("trends.noData") : t("trends.noIncomeRange")}
                 </p>
               )}
-              <p className="flow-summary">
-                {t("expenses.in")} <b>{plainMoney(totalIn)}</b> · {t("expenses.out")} <b>{plainMoney(totalOut)}</b> · {t("expenses.net")}{" "}
-                <b>
-                  {net >= 0 ? "+" : "−"}
-                  {plainMoney(Math.abs(net))}
-                </b>{" "}
-                ({currencySymbol(currency)})
-              </p>
-              {hasSeriesData && changes.length > 0 && prevLabel ? (
-                <div className="trend-changes">
-                  <p className="trend-changes-title">{t("trends.vsPrevious", { label: prevLabel })}</p>
-                  {changes.map((ch) => {
-                    const cat = visible.find((c) => c.id === ch.categoryId);
-                    if (!cat) return null;
-                    const good =
-                      ch.delta === 0 ? null : kind === "expense" ? ch.delta < 0 : ch.delta > 0;
-                    const label =
-                      ch.deltaPct === null
-                        ? ch.current > 0
-                          ? t("trends.new")
-                          : "—"
-                        : ch.delta === 0
-                          ? "±0%"
-                          : `${ch.delta > 0 ? "▲" : "▼"} ${Math.abs(ch.deltaPct)}%`;
-                    return (
-                      <p key={ch.categoryId} className="trend-change">
-                        <span className="trend-change-name">
-                          <span className="lg-dot" style={{ background: cat.color }} />
-                          {categoryName(cat.id)}
-                        </span>
-                        <span>{money(ch.current, currency)}</span>
-                        <span
-                          className={`trend-change-delta${
-                            good === null ? " is-flat" : good ? " is-good" : " is-bad"
-                          }`}
-                        >
-                          {label}
-                        </span>
-                      </p>
-                    );
-                  })}
-                </div>
-              ) : null}
             </>
           )}
         </Card>
+        {selectedPoint ? (
+          <div ref={pointSectionRef}>
+            <Card
+              title={`${pointLabel ?? selectedPoint.periodKey} · ${categoryName(selectedPoint.categoryId)} (${pointRecords.length})`}
+              action={
+                <button
+                  type="button"
+                  className="round-close-btn"
+                  onClick={() => setSelectedPoint(null)}
+                  aria-label={t("common.close")}
+                >
+                  ✕
+                </button>
+              }
+            >
+              <ExpenseList
+                status={status}
+                expenses={pointRecords}
+                error={error}
+                onRetry={() => void refresh()}
+                editingId={editingId}
+                onEdit={(expense) => setEditingId(expense.id)}
+                onCancelEdit={() => setEditingId(null)}
+                onDelete={async (expense) => {
+                  setDeletingId(expense.id);
+                  try {
+                    await deleteExpense(expense.id);
+                  } finally {
+                    setDeletingId(null);
+                  }
+                }}
+                deletingId={deletingId}
+                isPending={isPending}
+                onAddFirst={() => onNavigate(kind === "income" ? "/add-income" : "/add-expense")}
+                resetKey={`${granularity}|${selectedPoint.periodKey}|${selectedPoint.categoryId}|${kind}`}
+                kindFilter={kind}
+              />
+            </Card>
+          </div>
+        ) : null}
         {/* AI insight — opt-in, aggregates only, below the chart card. */}
         {trendInsight.status === "idle" ? (
           <div className="trend-insight-cta">

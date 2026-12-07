@@ -155,8 +155,6 @@ export const zhCN: Dict = {
   "trends.range3m": "3 个月",
   "trends.range6m": "6 个月",
   "trends.range12m": "12 个月",
-  "trends.vsPrevious": "对比 {label}",
-  "trends.new": "新增",
   "trends.analyze": "分析趋势",
   "trends.analyzeAgain": "重新分析",
   "trends.analyzeNote":
@@ -677,8 +675,5 @@ export const zhCN: Dict = {
   "delight.fallback12": "陌生人一个真诚的微笑，能悄悄改变你一整天。",
   "delight.fallback13": "雨落在干燥路面上的气味有个名字：潮土油（petrichor）。现在你知道了。",
   "delight.fallback14": "完成一件小事也值得肯定。为小小的胜利庆祝吧。",
-  "expenses.onlyCategory": "仅显示：{category}",
-  "expenses.clearCategoryFilter": "清除分类筛选",
-  "expenses.backToTrends": "返回趋势",
-  "trends.tapHint": "点一下图表上的点，查看对应的交易。",
+  "trends.tapHint": "点一下图表上的点，在下方查看对应的交易。",
 };
