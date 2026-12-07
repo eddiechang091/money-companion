@@ -155,8 +155,6 @@ export const es: Dict = {
   "trends.range3m": "3 m",
   "trends.range6m": "6 m",
   "trends.range12m": "12 m",
-  "trends.vsPrevious": "frente a {label}",
-  "trends.new": "nuevo",
   "trends.analyze": "Analizar tendencias",
   "trends.analyzeAgain": "Analizar de nuevo",
   "trends.analyzeNote":
@@ -677,8 +675,5 @@ export const es: Dict = {
   "delight.fallback12": "Una sonrisa genuina de un extraño puede cambiar silenciosamente todo tu día.",
   "delight.fallback13": "El olor de la lluvia sobre el pavimento seco tiene un nombre: petricor. Ahora lo sabes.",
   "delight.fallback14": "Terminar algo pequeño también cuenta. Celebra las pequeñas victorias.",
-  "expenses.onlyCategory": "Mostrando solo: {category}",
-  "expenses.clearCategoryFilter": "Quitar el filtro de categoría",
-  "expenses.backToTrends": "Volver a Tendencias",
-  "trends.tapHint": "Toca un punto para ver sus transacciones.",
+  "trends.tapHint": "Toca un punto para ver sus transacciones abajo.",
 };

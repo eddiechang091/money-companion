@@ -155,8 +155,6 @@ export const ar: Dict = {
   "trends.range3m": "3 أشهر",
   "trends.range6m": "6 أشهر",
   "trends.range12m": "12 شهرًا",
-  "trends.vsPrevious": "مقارنة بـ {label}",
-  "trends.new": "جديد",
   "trends.analyze": "تحليل الاتجاهات",
   "trends.analyzeAgain": "تحليل مرة أخرى",
   "trends.analyzeNote":
@@ -677,8 +675,5 @@ export const ar: Dict = {
   "delight.fallback12": "ابتسامة صادقة من غريب يمكنها أن تغير مسار يومك بهدوء.",
   "delight.fallback13": "لرائحة المطر على الرصيف الجاف اسم: بتريكور. الآن تعرف.",
   "delight.fallback14": "إنهاء شيء صغير ما زال يُحسب. احتفل بالانتصارات الصغيرة.",
-  "expenses.onlyCategory": "عرض {category} فقط",
-  "expenses.clearCategoryFilter": "مسح عامل تصفية الفئة",
-  "expenses.backToTrends": "العودة إلى الاتجاهات",
-  "trends.tapHint": "انقر على نقطة لعرض معاملاتها.",
+  "trends.tapHint": "انقر على نقطة لعرض معاملاتها أدناه.",
 };
